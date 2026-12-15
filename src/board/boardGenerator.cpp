@@ -1,25 +1,10 @@
 #include "boardGenerator.h"
 #include "../statuses/itemPickupStatus.h"
 
-namespace {
-const int NO_STATUS_CHANCE = 60;
-const int ONE_STATUS_CHANCE = 30;
-const int PERCENT_MAX = 100;
-}
+#include <algorithm>
 
 BoardGenerator::BoardGenerator(RandomGenerator& random):
 	random_(random) {
-}
-
-int BoardGenerator::ChooseStatusCount() {
-	int roll = random_.NextInt(1, PERCENT_MAX);
-	if (roll <= NO_STATUS_CHANCE) {
-		return 0;
-	}
-	if (roll <= NO_STATUS_CHANCE + ONE_STATUS_CHANCE) {
-		return 1;
-	}
-	return 2;
 }
 
 Cell BoardGenerator::BuildCell(CellType type) {
@@ -28,7 +13,7 @@ Cell BoardGenerator::BuildCell(CellType type) {
 		StatusType::Slow, StatusType::Overload, StatusType::Burn,
 		StatusType::Shield, StatusType::ItemPickup
 	};
-	int count = ChooseStatusCount();
+	int count = random_.NextInt(1, 4) == 1 ? 2 : 1;
 	for (int i = 0; i < count; ++i) {
 		int index = random_.NextInt(0, static_cast<int>(availableTypes.size()) - 1);
 		StatusType chosen = availableTypes[index];
@@ -42,16 +27,25 @@ Cell BoardGenerator::BuildCell(CellType type) {
 	return cell;
 }
 
-void BoardGenerator::Fill(Game& game) {
+void BoardGenerator::Fill(Game& game, const Position& playerStart, int statusCellCount) {
 	const GameBoard& board = game.GetBoard();
+	std::vector<Position> freePositions;
 	for (int y = 0; y < board.GetHeight(); ++y) {
 		for (int x = 0; x < board.GetWidth(); ++x) {
 			Position position(x, y);
-			CellType type = board.GetCell(position).GetType();
-			if (type == CellType::Wall || board.GetRobot(position) != nullptr) {
-				continue;
+			if (position.GetStepDistanceTo(playerStart) != 0 && board.IsFree(position)) {
+				freePositions.push_back(position);
 			}
-			game.SetCell(position, BuildCell(type));
 		}
+	}
+
+	int availableCount = static_cast<int>(freePositions.size());
+	statusCellCount = std::min(availableCount, statusCellCount);
+	for (int placedCount = 0; placedCount < statusCellCount; ++placedCount) {
+		int index = random_.NextInt(0, static_cast<int>(freePositions.size()) - 1);
+		Position position = freePositions[index];
+		game.SetCell(position, BuildCell(board.GetCell(position).GetType()));
+		freePositions[index] = freePositions.back();
+		freePositions.pop_back();
 	}
 }

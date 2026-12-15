@@ -61,7 +61,7 @@ void RangedStrikeAbility::Use(AbilityContext& context) {
     }
 }
 
-void RangedStrikeAbility::Upgrade() {
+void RangedStrikeAbility::ApplyUpgrade() {
 	damage_ += DAMAGE_UPGRADE;
 }
 

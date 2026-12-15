@@ -1,0 +1,25 @@
+{
+  "standard": {
+    "player":  { "symbol": "@",  "color": "bright_cyan" },
+    "ally":    { "symbol": "+",  "color": "green" },
+    "enemy":   { "symbol": "R",  "color": "red" },
+    "floor":   { "symbol": ".",  "color": "gray" },
+    "wall":    { "symbol": "[]", "color": "white" },
+    "slow":    { "symbol": "::", "color": "yellow" },
+    "status":  { "symbol": "*",  "color": "magenta" },
+    "item":    { "symbol": "$",  "color": "bright_green" },
+    "unknown": { "symbol": "?",  "color": "gray" }
+  },
+  "highlight_enemies": {
+    "enemy": { "symbol": "!!", "color": "white" },
+    "highlightBackground": "red"
+  },
+  "highlight_impassable": {
+    "wall": { "symbol": "XX", "color": "white" },
+    "highlightBackground": "magenta"
+  },
+  "highlight_statuses": {
+    "status": { "symbol": "**", "color": "bright_yellow" },
+    "highlightBackground": "blue"
+  }
+}

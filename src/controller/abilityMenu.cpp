@@ -1,40 +1,23 @@
 #include "abilityMenu.h"
-
-#include <iostream>
-#include <vector>
-
 #include "../abilities/abilityFactory.h"
 
-namespace {
-const char EXIT_KEY = 'x';
-}
+#include <vector>
 
-AbilityMenu::AbilityMenu(const ConsoleInput& input):
-	input_(input) {
+AbilityMenu::AbilityMenu(const ConsoleMenu& menu):
+	menu_(menu) {
 }
 
 std::optional<AbilityType> AbilityMenu::ChooseStartingAbility() const {
 	AbilityFactory factory;
 	std::vector<AbilityType> types = factory.GetAllTypes();
-	std::optional<AbilityType> chosen;
-	bool isExitRequested = false;
-	while (!chosen.has_value() && !isExitRequested) {
-		std::cout << "Выберите начальную способность (x - выход):\n";
-		for (std::size_t i = 0; i < types.size(); ++i) {
-			auto ability = factory.Create(types[i]);
-			std::cout << "  " << (i + 1) << ". " << ability->GetName()
-					  << ", энергия: " << ability->GetEnergyCost() << "\n";
-		}
-		std::cout << "> ";
-		char key = input_.ReadKey();
-		int index = key - '1';
-		if (key == EXIT_KEY) {
-			isExitRequested = true;
-		} else if (index >= 0 && index < static_cast<int>(types.size())) {
-			chosen = types[index];
-		} else {
-			std::cout << "Неверный выбор\n";
-		}
+	std::vector<std::string> options;
+	for (AbilityType type : types) {
+		auto ability = factory.Create(type);
+		options.push_back(ability->GetName() + ", энергия: " + std::to_string(ability->GetEnergyCost()));
 	}
-	return chosen;
+	auto choice = menu_.Choose("Выберите начальную способность", options, "Вернуться в главное меню");
+	if (!choice.has_value()) {
+		return std::nullopt;
+	}
+	return types[*choice];
 }

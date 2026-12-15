@@ -11,6 +11,10 @@ ShieldStatus::ShieldStatus(int amount):
 	}
 }
 
+int ShieldStatus::GetRemainingAmount() const {
+	return remainingAmount_;
+}
+
 StatusType ShieldStatus::GetType() const {
 	return StatusType::Shield;
 }
