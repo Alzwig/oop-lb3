@@ -50,7 +50,7 @@ void AreaStrikeAbility::Use(AbilityContext& context) {
 	}
 }
 
-void AreaStrikeAbility::Upgrade() {
+void AreaStrikeAbility::ApplyUpgrade() {
 	++radius_;
 }
 

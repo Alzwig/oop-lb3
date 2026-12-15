@@ -1,0 +1,20 @@
+# Команда и назначенная клавиша
+move_up w
+move_down s
+move_left a
+move_right d
+end_turn q
+use_item i
+switch_view m
+save_game p
+load_game l
+exit x
+slot_1 1
+slot_2 2
+slot_3 3
+slot_4 4
+slot_5 5
+slot_6 6
+slot_7 7
+slot_8 8
+slot_9 9

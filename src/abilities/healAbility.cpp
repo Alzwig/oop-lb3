@@ -42,7 +42,7 @@ void HealAbility::Use(AbilityContext& context) {
 	}
 }
 
-void HealAbility::Upgrade() {
+void HealAbility::ApplyUpgrade() {
 	healAmount_ += HEAL_UPGRADE;
 }
 

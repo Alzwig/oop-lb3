@@ -14,6 +14,10 @@ BurnStatus::BurnStatus(int turns):
 	}
 }
 
+int BurnStatus::GetRemainingTurns() const {
+	return remainingTurns_;
+}
+
 StatusType BurnStatus::GetType() const {
 	return StatusType::Burn;
 }

@@ -1,17 +1,20 @@
 #include "game.h"
 #include "../abilities/abilityContext.h"
 #include "../abilities/abilityFactory.h"
+#include "../statuses/statusFactory.h"
 
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <memory>
 #include <utility>
 #include <algorithm>
 
-Game::Game(int width, int height, RandomGenerator& random):
+Game::Game(int width, int height, RandomGenerator& random, const GameRules& rules):
     board_(width, height),
     visibility_(width, height),
-    random_(random),
+	random_(random),
+	rules_(rules),
     currentTeam_(Team::Player),
     player_(nullptr) {
 }
@@ -19,6 +22,10 @@ Game::Game(int width, int height, RandomGenerator& random):
 void Game::SetCell(const Position& position, const Cell& cell) {
     board_.SetCell(position, cell);
     UpdateVisibility();
+}
+
+void Game::RememberCell(const Position& position) {
+	visibility_.MarkKnown(position);
 }
 
 PlayerRobot& Game::GetPlayer() {
@@ -51,25 +58,57 @@ const std::vector<std::unique_ptr<Robot>>& Game::GetRobots() const {
     return robots_;
 }
 
-PlayerRobot& Game::AddPlayer(const Position& position) {
+PlayerRobot& Game::AddPlayer(const Position& position, Game* previousLevel) {
 	if (player_ != nullptr) {
 		throw std::logic_error("Игрок уже добавлен");
 	}
-	auto robot = std::make_unique<PlayerRobot>();
-	PlayerRobot& reference = *robot;
+	if (!board_.IsFree(position)) {
+		throw std::invalid_argument("Стартовая клетка игрока занята или непроходима");
+	}
+
+	robots_.reserve(robots_.size() + 1);
+	std::unique_ptr<Robot> robot;
+	if (previousLevel == nullptr) {
+		robot = std::make_unique<PlayerRobot>();
+	} else {
+		robot = previousLevel->TakePlayer();
+	}
+
+	PlayerRobot& player = static_cast<PlayerRobot&>(*robot);
 	PlaceRobot(std::move(robot), position);
-	player_ = &reference;
+	player_ = &player;
+	if (previousLevel != nullptr) {
+		player.ResetForNextLevel(rules_.HasModifier(GameModifier::KeepStatusesBetweenLevels));
+	}
 	UpdateVisibility();
-	return reference;
+	return player;
 }
 
-EnemyRobot& Game::AddEnemy(const Position& position) {
-	auto robot = std::make_unique<EnemyRobot>();
+std::unique_ptr<Robot> Game::TakePlayer() {
+	PlayerRobot& player = GetPlayer();
+	if (!player.IsAlive()) {
+		throw std::logic_error("Погибший игрок не может перейти на следующий уровень");
+	}
+	Position position = board_.GetPositionOf(player);
+	for (auto robot = robots_.begin(); robot != robots_.end(); ++robot) {
+		if (robot->get() == player_) {
+			std::unique_ptr<Robot> result = std::move(*robot);
+			board_.RemoveRobot(position);
+			robots_.erase(robot);
+			player_ = nullptr;
+			UpdateVisibility();
+			return result;
+		}
+	}
+	throw std::logic_error("Игрок отсутствует в списке роботов");
+}
+
+EnemyRobot& Game::AddEnemy(const Position& position, int rank, AbilityType ability) {
+	auto robot = std::make_unique<EnemyRobot>(rank, rules_);
 	EnemyRobot& reference = *robot;
-	PlaceRobot(std::move(robot), position);
 	AbilityFactory factory;
-	AbilityType type = random_.NextInt(0, 1) == 0 ? AbilityType::Heal : AbilityType::Teleport;
-	reference.GetAbilities().Add(factory.Create(type));
+	reference.GetAbilities().Add(factory.Create(ability));
+	PlaceRobot(std::move(robot), position);
 	return reference;
 }
 
@@ -81,8 +120,13 @@ AllyRobot& Game::AddAlly(const Position& position) {
 }
 
 void Game::PlaceRobot(std::unique_ptr<Robot> robot, const Position& position) {
-	board_.PlaceRobot(*robot, position);
 	robots_.push_back(std::move(robot));
+	try {
+		board_.PlaceRobot(*robots_.back(), position);
+	} catch (...) {
+		robots_.pop_back();
+		throw;
+	}
 }
 
 void Game::UpdateVisibility() {
@@ -172,6 +216,45 @@ void Game::RemoveIfDead(Robot& robot) {
 }
 
 
+const GameRules& Game::GetRules() const {
+	return rules_;
+}
+
+bool Game::IsPlayerAbilityUsed() const {
+	return playerAbilityUsed_;
+}
+
+void Game::RestorePlayerAbilityUsed(bool used) {
+	if (used && !rules_.HasModifier(GameModifier::OneAbilityPerTurn)) {
+		throw std::invalid_argument("Лимит способностей выключен");
+	}
+	playerAbilityUsed_ = used;
+}
+
+void Game::ApplyRankUpChoice(const RankUpChoice& choice) {
+	if (choice.GetKind() == RankUpChoice::Kind::Upgrade && rules_.HasModifier(GameModifier::NoAbilityUpgrades)) {
+		throw std::logic_error("На этой сложности способности улучшать нельзя");
+	}
+	GetPlayer().ApplyRankUpChoice(choice);
+}
+
+void Game::StartPlayerTurn() {
+	PlayerRobot& player = GetPlayer();
+	currentTeam_ = Team::Player;
+	playerAbilityUsed_ = false;
+	if (player.IsAlive()) {
+		player.RestoreSpeed();
+		if (rules_.HasModifier(GameModifier::RandomStatusEachTurn)) {
+			const std::array possible = {StatusType::Slow, StatusType::Overload, StatusType::Burn, StatusType::Shield};
+			int index = random_.NextInt(0, static_cast<int>(possible.size()) - 1);
+			auto status = StatusFactory().Create(possible[index]);
+			player.AddStatus(*status);
+			notices_.push_back("Случайный статус: " + status->GetDescription());
+		}
+	}
+	StartTeamTurn(Team::Player);
+}
+
 void Game::EndPlayerTurn() {
 	if (currentTeam_ != Team::Player) {
 		throw std::logic_error("Сейчас не ход игрока");
@@ -186,6 +269,10 @@ void Game::EndPlayerTurn() {
 	}
 	RunEnemyTurn();
 	EndTeamTurn(Team::Enemy);
+	if (IsVictory() || IsDefeat()) {
+		currentTeam_ = Team::Player;
+		return;
+	}
 	EndRound();
 }
 
@@ -195,14 +282,7 @@ void Game::EndRound() {
 			robotPtr->RestoreEnergy(10);
 		}
 	}
-	currentTeam_ = Team::Player;
-	StartTeamTurn(Team::Player);
-	for (auto& robotPtr : robots_) {
-		if (robotPtr->GetTeam() == Team::Player && robotPtr->IsAlive()) {
-			robotPtr->RestoreSpeed();
-		}
-	}
-	UpdateVisibility();
+	StartPlayerTurn();
 }
 
 bool Game::TryEnemyStep(Robot& enemy, int x, int y) {
@@ -302,6 +382,10 @@ bool Game::UseAbility(Robot& user, std::size_t index, const std::optional<Positi
 	if (!user.IsAlive()) {
 		throw std::logic_error("Робот мертв");
 	}
+	bool abilityLimited = &user == player_ && rules_.HasModifier(GameModifier::OneAbilityPerTurn);
+	if (abilityLimited && playerAbilityUsed_) {
+		throw std::logic_error("Можно использовать только одну способность за ход");
+	}
 	Ability& ability = user.GetAbilities().Get(index);
 	AbilityContext context(*this, user, target);
 	std::string reason = ability.GetUnusableReason(context);
@@ -317,6 +401,9 @@ bool Game::UseAbility(Robot& user, std::size_t index, const std::optional<Positi
 	}
 	ability.Use(context);
 	user.SpendEnergy(cost);
+	if (abilityLimited) {
+		playerAbilityUsed_ = true;
+	}
 	UpdateVisibility();
 	return true;
 }

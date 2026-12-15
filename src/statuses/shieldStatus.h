@@ -7,6 +7,7 @@ class ShieldStatus : public Status {
 	public:
 		explicit ShieldStatus(int amount);
 
+		int GetRemainingAmount() const;
 		StatusType GetType() const override;
 		std::string GetDescription() const override;
 		std::unique_ptr<Status> Clone() const override;

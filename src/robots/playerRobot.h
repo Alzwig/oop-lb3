@@ -15,23 +15,26 @@ class PlayerRobot : public Robot {
 		int GetMaxExp() const;
 
 		void GainExperience(int amount);
+		void RestoreProgress(int rank, int experience, int pendingRankUps);
 		void OnEnemyDefeated(Robot& defeated) override;
 
-        int GetPendingRankUps() const;
+		int GetPendingRankUps() const;
 		void ApplyRankUpChoice(const RankUpChoice& choice);
 		void DiscardRankUp();
 
-        Inventory& GetInventory();
+		Inventory& GetInventory();
 		const Inventory& GetInventory() const;
 		bool TryReceiveItem(ItemType type) override;
 
 	private:
 		void RankUp();
+		void IncreaseRankStats(int ranks);
+		int GetExperienceLimit(int rank) const;
 
 		Value exp_;
 		int rank_;
-        int pendingRankUps_;
-        Inventory inventory_;
+		int pendingRankUps_;
+		Inventory inventory_;
 };
 
 #endif

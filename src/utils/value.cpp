@@ -1,5 +1,6 @@
 #include "value.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 Value::Value(int maxValue, int currentValue) {
@@ -33,10 +34,7 @@ void Value::Increase(int amount) {
 	if (amount < 0) {
 		throw std::invalid_argument("Величина не может быть отрицательной");
 	}
-	currentValue_ += amount;
-	if (currentValue_ > maxValue_) {
-		currentValue_ = maxValue_;
-	}
+	currentValue_ += std::min(amount, maxValue_ - currentValue_);
 }
 
 void Value::Decrease(int amount) {

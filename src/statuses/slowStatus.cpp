@@ -10,6 +10,10 @@ SlowStatus::SlowStatus(int turns):
 	}
 }
 
+int SlowStatus::GetRemainingTurns() const {
+	return remainingTurns_;
+}
+
 StatusType SlowStatus::GetType() const {
 	return StatusType::Slow;
 }

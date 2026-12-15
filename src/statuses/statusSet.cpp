@@ -15,6 +15,10 @@ void StatusSet::Add(const Status& status) {
 	statuses_.push_back(status.Clone());
 }
 
+void StatusSet::Clear() {
+	statuses_.clear();
+}
+
 void StatusSet::OnTurnStart(Robot& owner) {
 	for (auto& status : statuses_) {
 		status->OnTurnStart(owner);
