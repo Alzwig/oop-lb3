@@ -1,0 +1,24 @@
+#ifndef RANGED_STRIKE_ABILITY_H
+#define RANGED_STRIKE_ABILITY_H
+
+#include "ability.h"
+
+class RangedStrikeAbility : public Ability {
+	public:
+		RangedStrikeAbility();
+
+		AbilityType GetType() const override;
+		std::string GetName() const override;
+		int GetEnergyCost() const override;
+		bool RequiresTarget() const override;
+		std::string GetUnusableReason(const AbilityContext& context) const override;
+		void Use(AbilityContext& context) override;
+		void Upgrade() override;
+        bool CanUpgrade() const override;
+		std::string GetUpgradeDescription() const override;
+
+	private:
+		int damage_;
+};
+
+#endif
