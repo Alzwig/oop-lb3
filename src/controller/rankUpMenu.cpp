@@ -1,61 +1,47 @@
 #include "rankUpMenu.h"
 
-#include <iostream>
-
 #include "../abilities/abilityFactory.h"
 
-namespace {
-const char EXIT_KEY = 'x';
+RankUpMenu::RankUpMenu(const ConsoleMenu& menu):
+	menu_(menu) {
 }
 
-RankUpMenu::RankUpMenu(const ConsoleInput& input):
-	input_(input) {
-}
-
-std::vector<RankUpChoice> RankUpMenu::BuildOptions(const PlayerRobot& player) const {
+std::vector<RankUpChoice> RankUpMenu::BuildOptions(const PlayerRobot& player, bool allowUpgrades) const {
 	AbilityFactory factory;
 	std::vector<RankUpChoice> options;
 	for (AbilityType type : factory.GetAllTypes()) {
 		if (!player.GetAbilities().Has(type)) {
 			options.emplace_back(RankUpChoice::Kind::NewAbility, type);
-		} else if (player.GetAbilities().GetByType(type).CanUpgrade()) {
+		} else if (allowUpgrades && player.GetAbilities().GetByType(type).CanUpgrade()) {
 			options.emplace_back(RankUpChoice::Kind::Upgrade, type);
 		}
 	}
 	return options;
 }
 
-std::optional<RankUpChoice> RankUpMenu::Choose(const PlayerRobot& player, bool& hasOptions) const {
-	std::vector<RankUpChoice> options = BuildOptions(player);
-	hasOptions = !options.empty();
-	if (!hasOptions) {
-		return std::nullopt;
+TurnAction RankUpMenu::Choose(const PlayerRobot& player, std::optional<RankUpChoice>& choice, bool allowUpgrades) const {
+	std::vector<RankUpChoice> options = BuildOptions(player, allowUpgrades);
+	if (options.empty()) {
+		return TurnAction::Continue;
 	}
 	AbilityFactory factory;
-	std::optional<RankUpChoice> chosen;
-	bool isExitRequested = false;
-	while (!chosen.has_value() && !isExitRequested) {
-		std::cout << "\nНовый ранг: " << player.GetRank() << "! Выберите награду (x - выход):\n";
-		for (std::size_t i = 0; i < options.size(); ++i) {
-			AbilityType type = options[i].GetAbilityType();
-			std::cout << "  " << (i + 1) << ". ";
-			if (options[i].GetKind() == RankUpChoice::Kind::NewAbility) {
-				std::cout << "Новая способность: " << factory.Create(type)->GetName();
-			} else {
-				std::cout << "Улучшение: " << player.GetAbilities().GetByType(type).GetUpgradeDescription();
-			}
-			std::cout << "\n";
-		}
-		std::cout << "> ";
-		char key = input_.ReadKey();
-		int index = key - '1';
-		if (key == EXIT_KEY) {
-			isExitRequested = true;
-		} else if (index >= 0 && index < static_cast<int>(options.size())) {
-			chosen = options[index];
+	std::vector<std::string> descriptions;
+	for (const RankUpChoice& option : options) {
+		AbilityType type = option.GetAbilityType();
+		if (option.GetKind() == RankUpChoice::Kind::NewAbility) {
+			descriptions.push_back("Новая способность: " + factory.Create(type)->GetName());
 		} else {
-			std::cout << "Неверный выбор\n";
+			descriptions.push_back("Улучшение: " + player.GetAbilities().GetByType(type).GetUpgradeDescription());
 		}
 	}
-	return chosen;
+	Command command = menu_.ReadChoice("Новый ранг: " + std::to_string(player.GetRank()) + "! Выберите награду",
+		descriptions, "Вернуться в главное меню", true);
+	switch (command) {
+		case Command::Exit: return TurnAction::ExitToMenu;
+		case Command::Save: return TurnAction::Save;
+		case Command::Load: return TurnAction::Load;
+		default:
+			choice = options.at(menu_.GetSlotIndex(command).value());
+			return TurnAction::Continue;
+	}
 }

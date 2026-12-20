@@ -58,7 +58,7 @@ void TeleportAbility::Use(AbilityContext& context) {
 	context.GetGame().TeleportRobot(context.GetUser(), context.GetTarget());
 }
 
-void TeleportAbility::Upgrade() {
+void TeleportAbility::ApplyUpgrade() {
 	energyCost_ = std::max(MIN_ENERGY_COST, energyCost_ - COST_REDUCTION);
 }
 

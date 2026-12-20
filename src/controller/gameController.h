@@ -3,41 +3,44 @@
 
 #include "../input/consoleInput.h"
 #include "../game/game.h"
-#include "../input/keyParser.h"
 #include "../render/consoleRender.h"
 #include "abilityMenu.h"
+#include "consoleMenu.h"
 #include "rankUpMenu.h"
+#include "turnAction.h"
 
-#include <optional>
 #include <string>
 #include <vector>
 
+class GameProgress;
+class GameSave;
+
 class GameController {
 	public:
-		explicit GameController(Game& game);
+		GameController(const ConsoleInput& input, const GameSave& save, ConsoleRender& render);
 
-		void Run();
+		bool ChooseStartingAbility(Game& game);
+		TurnAction ResolveRankUps(Game& game);
+		TurnAction ReadAction(Game& game);
+		void SaveProgress(const GameProgress& progress);
+		std::unique_ptr<GameProgress> TryLoadProgress();
+		void AddMessage(const std::string& text);
+		void ShowRules(const GameRules& rules) const;
+		void ShowLevel(int levelNumber) const;
+		void ShowResult(const Game& game, bool victory);
 
 	private:
-		bool TryMovePlayer(char key);
-		bool TryFinishGame();
+		TurnAction TryMovePlayer(Game& game, int offsetX, int offsetY);
+		void TryUseAbility(Game& game, std::size_t index);
+		void TryUseItem(Game& game);
+		void CollectNotices(Game& game);
 
-		bool ChooseStartingAbility();
-		bool IsAbilityKey(char key) const;
-		bool TryUseAbility(char key);
-
-		bool ResolveRankUps();
-
-		bool TryUseItem();
-		void PrintNotices();
-
-		void AddMessage(const std::string& text);
 		void PrintMessages();
 
-		Game& game_;
-		ConsoleRender render_;
-		MoveKeyParser keyParser_;
-		ConsoleInput input_;
+		ConsoleRender& render_;
+		const ConsoleInput& input_;
+		const GameSave& save_;
+		ConsoleMenu selectionMenu_;
 		AbilityMenu abilityMenu_;
 		RankUpMenu rankUpMenu_;
 		std::vector<std::string> messages_;

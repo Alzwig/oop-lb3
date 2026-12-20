@@ -4,20 +4,21 @@
 #include <optional>
 #include <vector>
 
-#include "../input/consoleInput.h"
+#include "consoleMenu.h"
+#include "turnAction.h"
 #include "../robots/playerRobot.h"
 #include "../robots/rankUpChoice.h"
 
 class RankUpMenu {
 	public:
-		explicit RankUpMenu(const ConsoleInput& input);
+		explicit RankUpMenu(const ConsoleMenu& menu);
 
-		std::optional<RankUpChoice> Choose(const PlayerRobot& player, bool& hasOptions) const;
+		TurnAction Choose(const PlayerRobot& player, std::optional<RankUpChoice>& choice, bool allowUpgrades) const;
 
 	private:
-		std::vector<RankUpChoice> BuildOptions(const PlayerRobot& player) const;
+		std::vector<RankUpChoice> BuildOptions(const PlayerRobot& player, bool allowUpgrades) const;
 
-		const ConsoleInput& input_;
+		const ConsoleMenu& menu_;
 };
 
 #endif

@@ -12,10 +12,9 @@ class BoardGenerator {
 	public:
 		explicit BoardGenerator(RandomGenerator& random);
 
-		void Fill(Game& game);
+		void Fill(Game& game, const Position& playerStart, int statusCellCount);
 
 	private:
-		int ChooseStatusCount();
 		Cell BuildCell(CellType type);
 
 		RandomGenerator& random_;

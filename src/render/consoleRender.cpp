@@ -4,94 +4,84 @@
 #include <iostream>
 
 namespace {
-const char* RESET = "\033[0m";
-const char* GREEN = "\033[1;32m";
-const char* RED = "\033[1;31m";
-const char* GRAY = "\033[90m";
-const char* YELLOW = "\033[33m";
-const char* DIM = "\033[2m";
-const char* CYAN = "\033[36m";
-const char* BACKGROUND_ENEMY = "\033[43m";
-const char* BACKGROUND_IMPASSABLE = "\033[41m";
-const char* BACKGROUND_STATUS = "\033[45m";
+const char* RESET = "[0m";
+const char* CYAN = "[36m";
 }
 
-std::string ConsoleRender::RenderCell(const Game& game, const Position& pos) const {
-    const GameBoard& board = game.GetBoard();
-    const VisibilityMap& vis = game.GetVisibility();
-
-    if (vis.IsVisible(pos)) {
-        Robot* robot = board.GetRobot(pos);
-        if (robot != nullptr) {
-            if (robot->GetTeam() == Team::Player) {
-                return std::string(GREEN) + "P " + RESET;
-            }
-            if (robot->GetTeam() == Team::Ally) {
-				return std::string(CYAN) + "A " + RESET;
-            }
-            return std::string(RED) + "E " + RESET;
-        }
-        // switch (board.GetCell(pos).GetType()) {
-        //     case CellType::Wall: return std::string(GRAY) + "##" + RESET;
-        //     case CellType::Slow: return std::string(YELLOW) + "~~" + RESET;
-        //     default: return ". ";
-        // }
-        switch (board.GetCell(pos).GetType()) {
-            case CellType::Wall: return std::string(GRAY) + "##" + RESET;
-            case CellType::Slow: return std::string(YELLOW) + "~~" + RESET;
-            default: {
-	            const Cell& cell = board.GetCell(pos);
-	            for (const auto& status : cell.GetStatuses()) {
-		            if (status->GetType() == StatusType::ItemPickup) {
-			            return std::string(GREEN) + "! " + RESET;
-		            }
-	            }
-	            return cell.HasStatuses() ? std::string(CYAN) + "* " + RESET : ". ";
-            }
-        }
-    }
-    if (vis.IsKnown(pos)) {
-        switch (board.GetCell(pos).GetType()) {
-            case CellType::Wall: return std::string(DIM) + GRAY + "##" + RESET;
-            case CellType::Slow: return std::string(DIM) + YELLOW + "~~" + RESET;
-            default: break;
-        }
-    }
-    return std::string(DIM) + "? " + RESET;
+ConsoleRender::ConsoleRender(const RenderPalette& palette):
+	palette_(palette) {
 }
 
-
-void ConsoleRender::DrawStatus(const Game& game) const {
-    const PlayerRobot& player = game.GetPlayer();
-    std::cout   << "   Ранг: " << player.GetRank()
-                << "   Опыт: " << player.GetExp() << "\n";
-    std::cout << "Статусы:";
-	    for (const auto& status : player.GetStatuses().GetAll()) {
-		    std::cout << " " << status->GetDescription();
-	    }
-	    std::cout << "\n";
-    const Inventory& inventory = player.GetInventory();
-    std::cout << "Инвентарь (" << inventory.GetCount() << "/" << inventory.GetCapacity() << "):";
-    for (std::size_t i = 0; i < inventory.GetCount(); ++i) {
-	    std::cout << " [" << (i + 1) << "] " << inventory.Get(i).GetName();
-    }
-    std::cout << "\n";
-    const AbilitySet& abilities = player.GetAbilities();
-	for (std::size_t i = 0; i < abilities.GetCount(); ++i) {
-		std::cout << "[" << (i + 1) << "] " << abilities.Get(i).GetName()
-				  << ", энергия: " << abilities.Get(i).GetEnergyCost() << "\n";
+std::string ConsoleRender::RenderCell(const Game& game, const Position& position) const {
+	const GameBoard& board = game.GetBoard();
+	const VisibilityMap& visibility = game.GetVisibility();
+	if (visibility.IsVisible(position)) {
+		const Robot* robot = board.GetRobot(position);
+		if (robot != nullptr) {
+			switch (robot->GetTeam()) {
+				case Team::Player: return palette_.Paint(mode_, RenderEntity::Player, true);
+				case Team::Ally: return palette_.Paint(mode_, RenderEntity::Ally, true);
+				case Team::Enemy: return palette_.Paint(mode_, RenderEntity::Enemy, true);
+			}
+		}
+		return palette_.Paint(mode_, GetCellEntity(board.GetCell(position)), true);
 	}
-    std::cout << "Режим отображения: " << GetModeName() << "\n";
-    std::cout << "\n(w/a/s/d - ход, 1-9 - способность, i - инвентарь, m - режим отображения, q - конец хода, x - выход)\n> ";
+	if (visibility.IsKnown(position)) {
+		CellType type = board.GetCell(position).GetType();
+		if (type == CellType::Wall || type == CellType::Slow) {
+			return palette_.Paint(mode_, GetCellEntity(board.GetCell(position)), true, true);
+		}
+	}
+	return palette_.Paint(mode_, RenderEntity::Unknown, true);
+}
+
+RenderEntity ConsoleRender::GetCellEntity(const Cell& cell) const {
+	if (cell.GetType() == CellType::Wall) {
+		return RenderEntity::Wall;
+	}
+	if (cell.GetType() == CellType::Slow) {
+		return RenderEntity::Slow;
+	}
+	for (const auto& status : cell.GetStatuses()) {
+		if (status->GetType() == StatusType::ItemPickup) {
+			return RenderEntity::Item;
+		}
+	}
+	return cell.HasStatuses() ? RenderEntity::Status : RenderEntity::Floor;
+}
+
+void ConsoleRender::DrawStatus(const Game& game, const std::string& slotKeys) const {
+	const PlayerRobot& player = game.GetPlayer();
+	std::cout << "   Ранг: " << player.GetRank()
+		<< "   Опыт: " << player.GetExp() << "\n";
+	std::cout << "Статусы:";
+	for (const auto& status : player.GetStatuses().GetAll()) {
+		std::cout << " " << status->GetDescription();
+	}
+	std::cout << "\n";
+	const Inventory& inventory = player.GetInventory();
+	std::cout << "Инвентарь (" << inventory.GetCount() << "/" << inventory.GetCapacity() << "):";
+	for (std::size_t index = 0; index < inventory.GetCount(); ++index) {
+		std::cout << " [" << slotKeys.at(index) << "] " << inventory.Get(index).GetName();
+	}
+	std::cout << "\n";
+	const AbilitySet& abilities = player.GetAbilities();
+	for (std::size_t index = 0; index < abilities.GetCount(); ++index) {
+		std::cout << "[" << slotKeys.at(index) << "] " << abilities.Get(index).GetName()
+			<< ", энергия: " << abilities.Get(index).GetEnergyCost() << "\n";
+	}
+	std::cout << "Режим отображения: " << GetModeName() << "\n";
 }
 
 void ConsoleRender::DrawLegend() const {
-    std::cout   << GREEN << "P" << RESET << " игрок  "
-                << CYAN << "A" << RESET << " союзник  "
-                << RED << "E" << RESET << " враг  "
-                << GRAY << "#" << RESET << " стена  "
-                << YELLOW << "~" << RESET << " медленная  "
-                << DIM << "?" << RESET << " неизвестно\n";
+	std::cout << palette_.Paint(mode_, RenderEntity::Player, false) << " игрок  "
+		<< palette_.Paint(mode_, RenderEntity::Ally, false) << " союзник  "
+		<< palette_.Paint(mode_, RenderEntity::Enemy, false) << " враг  "
+		<< palette_.Paint(mode_, RenderEntity::Wall, false) << " стена  "
+		<< palette_.Paint(mode_, RenderEntity::Slow, false) << " медленная  "
+		<< palette_.Paint(mode_, RenderEntity::Status, false) << " статус  "
+		<< palette_.Paint(mode_, RenderEntity::Item, false) << " предмет  "
+		<< palette_.Paint(mode_, RenderEntity::Unknown, false) << " неизвестно\n";
 }
 
 void ConsoleRender::DrawEnemies(const Game& game) const {
@@ -105,8 +95,9 @@ void ConsoleRender::DrawEnemies(const Game& game) const {
 		if (!visibility.IsVisible(position)) {
 			continue;
 		}
-		std::cout << RED << "E" << RESET << " (" << position.GetX() << "," << position.GetY() << ") HP: "
-			<< robot->GetHealth() << "/" << robot->GetMaxHealth();
+		const EnemyRobot& enemy = static_cast<const EnemyRobot&>(*robot);
+		std::cout << palette_.Paint(mode_, RenderEntity::Enemy, false) << " (" << position.GetX() << "," << position.GetY() << ")"
+			<< " Ранг: " << enemy.GetRank() << "  HP: " << enemy.GetHealth() << "/" << enemy.GetMaxHealth();
 		for (const auto& status : robot->GetStatuses().GetAll()) {
 			std::cout << " " << status->GetDescription();
 		}
@@ -149,15 +140,6 @@ std::string ConsoleRender::GetModeName() const {
 	return "";
 }
 
-const char* ConsoleRender::GetHighlightColor() const {
-	switch (mode_) {
-		case RenderMode::HighlightEnemies: return BACKGROUND_ENEMY;
-		case RenderMode::HighlightImpassable: return BACKGROUND_IMPASSABLE;
-		case RenderMode::HighlightStatusCells: return BACKGROUND_STATUS;
-		default: return "";
-	}
-}
-
 bool ConsoleRender::IsHighlighted(const Game& game, const Position& position) const {
 	const GameBoard& board = game.GetBoard();
 	const VisibilityMap& visibility = game.GetVisibility();
@@ -180,7 +162,7 @@ bool ConsoleRender::IsHighlighted(const Game& game, const Position& position) co
 }
 
 
-void ConsoleRender::Draw(const Game& game) const {
+void ConsoleRender::Draw(const Game& game, const std::string& slotKeys) const {
     const GameBoard& board = game.GetBoard();
     int width = board.GetWidth();
     int height = board.GetHeight();
@@ -196,7 +178,7 @@ void ConsoleRender::Draw(const Game& game) const {
         for (int x = 0; x < width; ++x) {
             Position position(x, y);
 			if (IsHighlighted(game, position)) {
-				std::cout << GetHighlightColor() << RenderCell(game, position) << RESET;
+				std::cout << palette_.GetBackground(mode_) << RenderCell(game, position) << RESET;
 			} else {
 				std::cout << RenderCell(game, position);
 			}
@@ -208,6 +190,23 @@ void ConsoleRender::Draw(const Game& game) const {
     DrawLegend();
     DrawEnemies(game);
     DrawHUD(game);
-    DrawStatus(game);
+    DrawStatus(game, slotKeys);
 }
 
+
+void ConsoleRender::DrawMenu(const std::string& title,
+	const std::vector<std::pair<char, std::string>>& entries) const {
+	std::cout << "\n" << title << "\n";
+	for (const auto& entry : entries) {
+		std::cout << entry.first << ". " << entry.second << "\n";
+	}
+	ShowPrompt("> ");
+}
+
+void ConsoleRender::ShowMessage(const std::string& message) const {
+	std::cout << message << "\n";
+}
+
+void ConsoleRender::ShowPrompt(const std::string& prompt) const {
+	std::cout << prompt;
+}

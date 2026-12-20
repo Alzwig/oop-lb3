@@ -47,6 +47,14 @@ int Robot::GetAttack() const {
 	return attackPower_ + attackBonus_;
 }
 
+int Robot::GetAttackBonus() const {
+	return attackBonus_;
+}
+
+int Robot::GetAttackBonusTurns() const {
+	return attackBonusTurns_;
+}
+
 int Robot::GetSpeed() const {
 	return speed_;
 }
@@ -112,6 +120,16 @@ void Robot::SpendSpeed(int amount) {
 
 void Robot::RestoreSpeed() {
 	remainingSpeed_ = speed_;
+}
+
+void Robot::ResetForNextLevel(bool keepStatuses) {
+	RestoreEnergy(GetMaxEnergy() - GetEnergy());
+	RestoreSpeed();
+	if (!keepStatuses) {
+		statuses_.Clear();
+	}
+	attackBonus_ = 0;
+	attackBonusTurns_ = 0;
 }
 
 void Robot::OnInteractedBy(Robot&) {

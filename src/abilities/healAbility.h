@@ -13,11 +13,12 @@ class HealAbility : public Ability {
 		bool RequiresTarget() const override;
 		std::string GetUnusableReason(const AbilityContext& context) const override;
 		void Use(AbilityContext& context) override;
-		void Upgrade() override;
         bool CanUpgrade() const override;
 		std::string GetUpgradeDescription() const override;
 
 	private:
+		void ApplyUpgrade() override;
+
 		int healAmount_;
 };
 

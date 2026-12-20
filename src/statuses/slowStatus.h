@@ -7,6 +7,7 @@ class SlowStatus : public Status {
 	public:
 		explicit SlowStatus(int turns);
 
+		int GetRemainingTurns() const;
 		StatusType GetType() const override;
 		std::string GetDescription() const override;
 		std::unique_ptr<Status> Clone() const override;

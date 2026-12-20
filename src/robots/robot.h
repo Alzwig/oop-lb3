@@ -19,6 +19,8 @@ class Robot {
 		int GetEnergy() const;
 		int GetMaxEnergy() const;
 		int GetAttack() const;
+		int GetAttackBonus() const;
+		int GetAttackBonusTurns() const;
 		int GetSpeed() const;
 		int GetVision() const;
 		int GetRemainingSpeed() const;
@@ -32,6 +34,7 @@ class Robot {
 
         void SpendSpeed(int amount);
 		void RestoreSpeed();
+		void ResetForNextLevel(bool keepStatuses = false);
 
         virtual void OnInteractedBy(Robot& initiator);
         virtual void OnEnemyDefeated(Robot& defeated);

@@ -4,16 +4,16 @@
 #include <optional>
 
 #include "../abilities/abilityType.h"
-#include "../input/consoleInput.h"
+#include "consoleMenu.h"
 
 class AbilityMenu {
 	public:
-		explicit AbilityMenu(const ConsoleInput& input);
+		explicit AbilityMenu(const ConsoleMenu& menu);
 
 		std::optional<AbilityType> ChooseStartingAbility() const;
 
 	private:
-		const ConsoleInput& input_;
+		const ConsoleMenu& menu_;
 };
 
 #endif

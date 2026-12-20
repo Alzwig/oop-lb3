@@ -9,6 +9,7 @@
 class StatusSet {
 	public:
 		void Add(const Status& status);
+		void Clear();
 
 		void OnTurnStart(Robot& owner);
 		void OnTurnEnd(Robot& owner);
